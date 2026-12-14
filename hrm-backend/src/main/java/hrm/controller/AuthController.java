@@ -18,7 +18,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import hrm.dto.request.ChangePasswordRequest;
 import hrm.dto.request.LoginRequest;
+import hrm.service.UserService;
 import hrm.dto.request.RefreshTokenRequest;
 import hrm.dto.request.UserDto;
 import hrm.dto.response.ApiResponse;
@@ -43,6 +45,9 @@ public class AuthController {
 
     @Autowired
     private UserDetailsService userDetailsService;
+
+    @Autowired
+    private UserService userService;
 
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<TokenRefreshResponse>> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
@@ -99,6 +104,18 @@ public class AuthController {
         UserDto userDto = new UserDto(user);
         
         return ResponseEntity.ok(ApiResponse.success("Lấy thông tin người dùng hiện tại thành công", userDto));
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(Authentication authentication,
+                                                            @Valid @RequestBody ChangePasswordRequest request) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            throw new CustomException("Chưa đăng nhập hoặc phiên làm việc đã hết hạn", HttpStatus.UNAUTHORIZED);
+        }
+        userService.changeOwnPassword(authentication.getName(), request.getOldPassword(),
+                request.getNewPassword(), request.getConfirmPassword());
+        return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công", null));
     }
 
     @PostMapping("/logout")

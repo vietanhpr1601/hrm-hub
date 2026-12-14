@@ -130,7 +130,11 @@ public class CandidateServiceImpl implements CandidateService {
 
         entity.setAddress(dto.getAddress());
         entity.setCvFileUrl(dto.getCvFileUrl());
-        entity.setStatus(dto.getStatus() != null ? dto.getStatus() : CandidateStatus.SCREENING); // Mặc định SCREENING: Sơ tuyển hồ sơ
+        CandidateStatus newStatus = dto.getStatus() != null ? dto.getStatus() : CandidateStatus.SCREENING; // Mặc định SCREENING: Sơ tuyển hồ sơ
+        if (newStatus == CandidateStatus.ONBOARDED && entity.getStatus() != CandidateStatus.ONBOARDED) {
+            throw new IllegalArgumentException("Hãy dùng nút Onboard để tiếp nhận ứng viên thành nhân viên.");
+        }
+        entity.setStatus(newStatus);
         entity.setNote(dto.getNote());
 
         if (dto.getRecruitmentId() != null) {
@@ -224,6 +228,9 @@ public class CandidateServiceImpl implements CandidateService {
     public Boolean updateStatus(UUID id, CandidateStatus status, String refusalReason) {
         Candidate cand = candidateRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ứng viên để cập nhật trạng thái với ID: " + id));
+        if (status == CandidateStatus.ONBOARDED) {
+            throw new IllegalArgumentException("Hãy dùng nút Onboard để tiếp nhận ứng viên thành nhân viên.");
+        }
         cand.setStatus(status);
         if (status == CandidateStatus.REJECTED && refusalReason != null) {
             cand.setNote(refusalReason);

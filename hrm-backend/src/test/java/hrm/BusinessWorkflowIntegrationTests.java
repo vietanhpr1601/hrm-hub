@@ -29,7 +29,57 @@ class BusinessWorkflowIntegrationTests {
     @Autowired private EntityManager entityManager;
     @Autowired private StaffRepository staffRepository;
     @Autowired private ShiftWorkRepository shiftWorkRepository;
+    @org.springframework.beans.factory.annotation.Value("${app.user.default-password}") private String defaultPassword;
+    @Autowired private hrm.repository.UserRepository userRepository;
+    @Autowired private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     private final ObjectMapper mapper = new ObjectMapper();
+
+    @Test
+    void adminResetsForgottenPasswordToConfiguredDefault() throws Exception {
+        String username = "reset_" + uniqueCode();
+        String userId = id(call(post("/api/users"), Map.of("username", username, "password", "OldPassword#1", "active", true)));
+        call(put("/api/users/" + userId + "/reset-password"));
+        mvc.perform(put("/api/users/" + UUID.randomUUID() + "/reset-password")).andExpect(status().isNotFound());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("username", username, "password", defaultPassword))))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("username", username, "password", "OldPassword#1"))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "pw_change_user")
+    void userChangesOwnPasswordOnlyWithCorrectOldPasswordAndMatchingConfirmation() throws Exception {
+        hrm.model.User user = new hrm.model.User();
+        user.setUsername("pw_change_user");
+        user.setPassword(passwordEncoder.encode("OldPassword#1"));
+        user.setActive(true);
+        userRepository.saveAndFlush(user);
+        mvc.perform(post("/api/auth/change-password").contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("oldPassword", "Wrong#1", "newPassword", "NewPassword#2", "confirmPassword", "NewPassword#2"))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/change-password").contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("oldPassword", "OldPassword#1", "newPassword", "NewPassword#2", "confirmPassword", "Other#3"))))
+                .andExpect(status().isBadRequest());
+        assertTrue(passwordEncoder.matches("OldPassword#1", userRepository.findByUsername("pw_change_user").orElseThrow().getPassword()));
+        call(post("/api/auth/change-password"), Map.of("oldPassword", "OldPassword#1", "newPassword", "NewPassword#2", "confirmPassword", "NewPassword#2"));
+        assertTrue(passwordEncoder.matches("NewPassword#2", userRepository.findByUsername("pw_change_user").orElseThrow().getPassword()));
+    }
+
+    @Test
+    void candidateCanOnlyBecomeOnboardedThroughOnboarding() throws Exception {
+        JsonNode recruitment = call(post("/api/recruitments"), Map.of("code", uniqueCode(), "name", "Recruit testers", "status", 1));
+        String candidateId = id(call(post("/api/candidates"), Map.of("candidateCode", uniqueCode(), "displayName", "Status guard",
+                "email", uniqueCode() + "@example.test", "recruitmentId", id(recruitment), "status", "SCREENING")));
+        mvc.perform(put("/api/candidates/" + candidateId + "/status").param("status", "ONBOARDED"))
+                .andExpect(status().isBadRequest());
+        assertEquals("SCREENING", call(get("/api/candidates/" + candidateId)).path("status").asText());
+        mvc.perform(post("/api/candidates").contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("candidateCode", uniqueCode(), "displayName", "Direct onboarded",
+                                "email", uniqueCode() + "@example.test", "recruitmentId", id(recruitment), "status", "ONBOARDED"))))
+                .andExpect(status().isBadRequest());
+    }
 
     @Test
     void departmentPositionAndStaffCrudPreserveRelationshipsAndSoftDelete() throws Exception {

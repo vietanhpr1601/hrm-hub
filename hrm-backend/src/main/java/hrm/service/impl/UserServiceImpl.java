@@ -40,6 +40,9 @@ public class UserServiceImpl implements UserService {
     @Autowired
     private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
+    @org.springframework.beans.factory.annotation.Value("${app.user.default-password:Vietanh1601@}")
+    private String defaultPassword;
+
     @Override
     public Page<UserDto> getAllUsers(SearchDto searchDto) {
         List<User> filteredList = userRepository.findAll().stream()
@@ -155,6 +158,39 @@ public class UserServiceImpl implements UserService {
         return userRepository.findById(id)
                 .map(user -> user.getIsDeleted() == null || !user.getIsDeleted())
                 .orElse(false);
+    }
+
+    @Override
+    @Transactional
+    public void resetPasswordToDefault(UUID id) {
+        User user = userRepository.findById(id).filter(PermissionPolicy::active)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản để đặt lại mật khẩu với ID: " + id));
+        if (defaultPassword == null || defaultPassword.isBlank()) {
+            throw new IllegalStateException("Chưa cấu hình mật khẩu mặc định.");
+        }
+        user.setPassword(passwordEncoder.encode(defaultPassword));
+        userRepository.save(user);
+    }
+
+    @Override
+    @Transactional
+    public void changeOwnPassword(String username, String oldPassword, String newPassword, String confirmPassword) {
+        User user = userRepository.findByUsername(username).filter(PermissionPolicy::active)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản đang đăng nhập."));
+        if (oldPassword == null || !passwordEncoder.matches(oldPassword, user.getPassword())) {
+            throw new IllegalArgumentException("Mật khẩu cũ không đúng.");
+        }
+        if (newPassword == null || newPassword.length() < 6 || newPassword.length() > 100) {
+            throw new IllegalArgumentException("Mật khẩu mới phải có từ 6 đến 100 ký tự.");
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            throw new IllegalArgumentException("Xác nhận mật khẩu không khớp với mật khẩu mới.");
+        }
+        if (newPassword.equals(oldPassword)) {
+            throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu cũ.");
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
     }
 
     private User toEntity(UserDto dto) {

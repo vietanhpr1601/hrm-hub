@@ -4,12 +4,8 @@ import hrm.enums.RoleType;
 import hrm.model.Role;
 import hrm.model.User;
 import hrm.model.UserRole;
-import hrm.model.Department;
-import hrm.model.Position;
 import hrm.repository.RoleRepository;
 import hrm.repository.UserRepository;
-import hrm.repository.DepartmentRepository;
-import hrm.repository.PositionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
@@ -33,12 +29,6 @@ public class DatabaseInitializer implements CommandLineRunner {
     private UserRepository userRepository;
 
     @Autowired
-    private DepartmentRepository departmentRepository;
-
-    @Autowired
-    private PositionRepository positionRepository;
-
-    @Autowired
     private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     @Value("${app.admin.username}")
@@ -56,8 +46,6 @@ public class DatabaseInitializer implements CommandLineRunner {
         seedRoles();
         ensureUserRole();
         seedDefaultAdmin();
-        seedDepartments();
-        seedPositions();
     }
 
     private void seedRoles() throws Exception {
@@ -145,87 +133,5 @@ public class DatabaseInitializer implements CommandLineRunner {
             System.out.println("Role " + name + " seeded successfully.");
             return saved;
         });
-    }
-
-    private void seedDepartments() throws Exception {
-        ClassPathResource resource = new ClassPathResource("setup/departments.csv");
-        if (resource.exists()) {
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                boolean isHeader = true;
-                while ((line = reader.readLine()) != null) {
-                    if (isHeader) {
-                        isHeader = false;
-                        continue;
-                    }
-                    if (line.trim().isEmpty()) {
-                        continue;
-                    }
-                    String[] parts = line.split(",", 3);
-                    if (parts.length >= 2) {
-                        String code = parts[0].trim();
-                        String name = parts[1].trim();
-                        String description = parts.length >= 3 ? parts[2].trim() : "";
-
-                        Department dept = departmentRepository.findByCode(code)
-                                .orElseGet(() -> {
-                                    Department newDept = new Department();
-                                    newDept.setCode(code);
-                                    return newDept;
-                                });
-                        dept.setName(name);
-                        dept.setDescription(description);
-                        dept.setIsDeleted(false);
-                        departmentRepository.save(dept);
-                        System.out.println("Department " + name + " (" + code + ") seeded successfully.");
-                    }
-                }
-            }
-        }
-    }
-
-    private void seedPositions() throws Exception {
-        ClassPathResource resource = new ClassPathResource("setup/positions.csv");
-        if (resource.exists()) {
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                boolean isHeader = true;
-                while ((line = reader.readLine()) != null) {
-                    if (isHeader) {
-                        isHeader = false;
-                        continue;
-                    }
-                    if (line.trim().isEmpty()) {
-                        continue;
-                    }
-                    String[] parts = line.split(",", 4);
-                    if (parts.length >= 2) {
-                        String code = parts[0].trim();
-                        String name = parts[1].trim();
-                        String description = parts.length >= 3 ? parts[2].trim() : "";
-                        String deptCode = parts.length >= 4 ? parts[3].trim() : "";
-
-                        Position pos = positionRepository.findByCode(code)
-                                .orElseGet(() -> {
-                                    Position newPos = new Position();
-                                    newPos.setCode(code);
-                                    return newPos;
-                                });
-                        pos.setName(name);
-                        pos.setDescription(description);
-                        pos.setIsDeleted(false);
-
-                        if (!deptCode.isEmpty()) {
-                            departmentRepository.findByCode(deptCode).ifPresent(pos::setDepartment);
-                        }
-
-                        positionRepository.save(pos);
-                        System.out.println("Position " + name + " (" + code + ") seeded successfully.");
-                    }
-                }
-            }
-        }
     }
 }

@@ -57,6 +57,12 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success("Cập nhật người dùng thành công", result));
     }
 
+    @PutMapping("/{id}/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPasswordToDefault(@PathVariable UUID id) {
+        userService.resetPasswordToDefault(id);
+        return ResponseEntity.ok(ApiResponse.success("Đã đặt lại mật khẩu về mật khẩu mặc định", null));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteUser(@PathVariable UUID id) {
         if (!userService.existsById(id)) {

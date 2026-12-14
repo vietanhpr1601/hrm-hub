@@ -15,4 +15,6 @@ public interface UserService {
     UserDto saveUser(UserDto userDto);
     void deleteUser(UUID id);
     boolean existsById(UUID id);
+    void resetPasswordToDefault(UUID id);
+    void changeOwnPassword(String username, String oldPassword, String newPassword, String confirmPassword);
 }
