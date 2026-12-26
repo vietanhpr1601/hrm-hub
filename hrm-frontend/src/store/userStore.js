@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { toast } from 'sonner';
 import { getUsers, deleteUser, saveUser, pagingUsers } from '../services/UserService';
 import { getRoles } from '../services/RoleService';
 
@@ -84,13 +85,17 @@ const useUserStore = create((set, get) => ({
         }
     },
 
+    // Lỗi được báo cho người dùng và ném tiếp, để form không tự đóng như thể đã lưu thành công.
     addUser: async (user) => {
         try {
             await saveUser(user);
             get().loadUsers();
             set({ openForm: false });
+            toast.success('Thêm tài khoản thành công');
         } catch (error) {
             console.error('Error adding user:', error);
+            toast.error(error?.response?.data?.message || 'Không thêm được tài khoản');
+            throw error;
         }
     },
 
@@ -99,8 +104,11 @@ const useUserStore = create((set, get) => ({
             await saveUser({ ...user, id });
             get().loadUsers();
             set({ openForm: false });
+            toast.success('Cập nhật tài khoản thành công');
         } catch (error) {
             console.error('Error modifying user:', error);
+            toast.error(error?.response?.data?.message || 'Không cập nhật được tài khoản');
+            throw error;
         }
     },
 

@@ -149,8 +149,24 @@ public class UserServiceImpl implements UserService {
         lockedUsers.stream().filter(user -> id.equals(user.getId())).findFirst().ifPresent(user -> {
             if (PermissionPolicy.isAdmin(user)) requireAnotherAdmin(lockedUsers, id);
             user.setIsDeleted(true);
-            userRepository.save(user);
+            releaseDeletedAccount(user);
         });
+    }
+
+    /**
+     * Tài khoản xóa mềm vẫn nằm trong bảng, mà username và staff_id là UNIQUE.
+     * Đổi tên đăng nhập và gỡ nhân viên để tạo lại tài khoản cùng tên / cùng nhân viên.
+     * Lưu và flush ngay, vì Hibernate chạy INSERT trước UPDATE khi flush.
+     */
+    private void releaseDeletedAccount(User user) {
+        String suffix = "#deleted-" + user.getId().toString().substring(0, 8);
+        String username = user.getUsername() == null ? "" : user.getUsername();
+        if (!username.endsWith(suffix)) {
+            int keep = Math.min(username.length(), 255 - suffix.length());
+            user.setUsername(username.substring(0, keep) + suffix);
+        }
+        user.setStaff(null);
+        userRepository.saveAndFlush(user);
     }
 
     @Override
@@ -202,6 +218,10 @@ public class UserServiceImpl implements UserService {
         }
         if (dto.getUsername() == null || dto.getUsername().isBlank() || dto.getUsername().length() > 255) throw new IllegalArgumentException("Tên đăng nhập là bắt buộc, tối đa 255 ký tự.");
         String username = dto.getUsername().trim();
+        // Tài khoản đã xóa (xóa mềm) không được giữ tên đăng nhập: giải phóng để dùng lại.
+        userRepository.findByUsername(username)
+                .filter(existing -> !existing.getId().equals(user.getId()) && !PermissionPolicy.active(existing))
+                .ifPresent(this::releaseDeletedAccount);
         userRepository.findByUsername(username).filter(existing -> !existing.getId().equals(user.getId())).ifPresent(existing -> {
             throw new IllegalArgumentException("Tên đăng nhập đã tồn tại.");
         });
@@ -234,8 +254,11 @@ public class UserServiceImpl implements UserService {
         if (dto.getStaffId() != null) {
             hrm.model.Staff staff = staffRepository.findById(dto.getStaffId()).filter(PermissionPolicy::active)
                     .orElseThrow(() -> new IllegalArgumentException("Nhân viên không tồn tại hoặc đã bị xóa."));
-            boolean linked = userRepository.findAll().stream().anyMatch(existing -> existing.getStaff() != null
-                    && dto.getStaffId().equals(existing.getStaff().getId()) && !existing.getId().equals(user.getId()));
+            List<User> linkedToStaff = userRepository.findAll().stream().filter(existing -> existing.getStaff() != null
+                    && dto.getStaffId().equals(existing.getStaff().getId()) && !existing.getId().equals(user.getId())).toList();
+            // Tài khoản đã xóa không được giữ liên kết nhân viên: gỡ liên kết để tạo tài khoản mới.
+            linkedToStaff.stream().filter(existing -> !PermissionPolicy.active(existing)).forEach(this::releaseDeletedAccount);
+            boolean linked = linkedToStaff.stream().anyMatch(PermissionPolicy::active);
             if (linked) throw new IllegalArgumentException("Nhân viên đã liên kết với tài khoản khác.");
             user.setStaff(staff);
         } else {
