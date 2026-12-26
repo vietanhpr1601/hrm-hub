@@ -99,27 +99,57 @@ const MyTextField = React.forwardRef(({
     }
   }, [valueProp]);
 
+  const pendingEventRef = useRef(null);
+
+  const emitChange = (e) => {
+    if (onChangeProp) {
+      onChangeProp(e);
+    } else {
+      field.onChange(e);
+    }
+  };
+
+  // Đẩy ngay giá trị đang chờ vào Formik. Nếu không, bấm "Lưu" trong vòng timeOut ms
+  // sau khi gõ sẽ lưu thiếu ký tự cuối (ví dụ gõ "Test@1234" nhưng lưu "Test@12").
+  const flushPendingChange = () => {
+    if (!timerRef.current) return;
+    clearTimeout(timerRef.current);
+    timerRef.current = null;
+    const pending = pendingEventRef.current;
+    pendingEventRef.current = null;
+    if (pending) emitChange(pending);
+  };
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
   const handleChange = (e) => {
     if (readOnly) return;
     const val = e.target.value;
     setInternalValue(val);
 
     if (notDelay) {
-      if (onChangeProp) {
-        onChangeProp(e);
-      } else {
-        field.onChange(e);
-      }
+      emitChange(e);
     } else {
       if (timerRef.current) clearTimeout(timerRef.current);
+      pendingEventRef.current = e;
       timerRef.current = setTimeout(() => {
-        if (onChangeProp) {
-          onChangeProp(e);
-        } else {
-          field.onChange(e);
-        }
+        timerRef.current = null;
+        pendingEventRef.current = null;
+        emitChange(e);
       }, timeOut);
     }
+  };
+
+  const handleBlur = (e) => {
+    flushPendingChange();
+    if (field.onBlur) field.onBlur(e);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') flushPendingChange();
+    if (otherProps.onKeyDown) otherProps.onKeyDown(e);
   };
 
   const isError = !!(meta && meta.touched && meta.error);
@@ -222,6 +252,8 @@ const MyTextField = React.forwardRef(({
           fullWidth
           value={internalValue}
           onChange={handleChange}
+          onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
           variant={variant}
           size={size}
           type={type}
