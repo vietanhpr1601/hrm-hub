@@ -34,9 +34,9 @@ export const sidebarGroups = [
   {
     title: "Lương thưởng",
     items: [
-      { path: "/salary/payrolls", label: "Bảng lương", icon: "attach_money" },
       { path: "/salary/salary-item", label: "Khoản lương", icon: "attach_money" },
       { path: "/salary/salary-period", label: "Kỳ lương", icon: "event" },
+      { path: "/salary/payrolls", label: "Bảng lương", icon: "attach_money" },
       { path: "/salary/salary-staff-payslip", label: "Phiếu lương cá nhân", icon: "receipt" },
     ],
   },

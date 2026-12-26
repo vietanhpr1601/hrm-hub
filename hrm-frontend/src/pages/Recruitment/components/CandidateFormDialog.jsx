@@ -72,6 +72,10 @@ const CandidateFormDialog = ({
         enableReinitialize: true,
         validationSchema,
         onSubmit: (values) => {
+            if (localUploadingCV) {
+                toast.warning('CV đang tải lên, vui lòng chờ xong rồi bấm Lưu lại');
+                return;
+            }
             const submitValues = { ...values };
             const dateFields = ['birthDate'];
             dateFields.forEach(field => {
@@ -112,7 +116,7 @@ const CandidateFormDialog = ({
     const actions = (
         <>
             <Button onClick={onClose} variant="outlined" color="inherit" sx={{ textTransform: 'none' }}>Hủy bỏ</Button>
-            <Button onClick={formik.handleSubmit} variant="contained" color="primary" sx={{ textTransform: 'none', ml: 1 }}>Lưu lại</Button>
+            <Button onClick={formik.handleSubmit} disabled={localUploadingCV} variant="contained" color="primary" sx={{ textTransform: 'none', ml: 1 }}>{localUploadingCV ? 'Đang tải CV...' : 'Lưu lại'}</Button>
         </>
     );
 

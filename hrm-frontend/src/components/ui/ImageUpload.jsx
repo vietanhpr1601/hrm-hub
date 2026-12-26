@@ -55,6 +55,7 @@ const MyImageUpload = React.forwardRef(({
     field,
     meta,
     form,
+    onUploadingChange,
     ...otherProps
 }, ref) => {
     const fileInputRef = useRef(null);
@@ -96,6 +97,8 @@ const MyImageUpload = React.forwardRef(({
 
         // Upload to Cloudinary
         setIsUploading(true);
+        // Báo cho form cha biết đang tải ảnh, để chặn nút "Lưu lại" cho tới khi có link Cloudinary
+        if (onUploadingChange) onUploadingChange(true);
 
         try {
             const secureUrl = await uploadImage(file);
@@ -108,6 +111,7 @@ const MyImageUpload = React.forwardRef(({
             setLocalPreview(null);
         } finally {
             setIsUploading(false);
+            if (onUploadingChange) onUploadingChange(false);
         }
     };
 

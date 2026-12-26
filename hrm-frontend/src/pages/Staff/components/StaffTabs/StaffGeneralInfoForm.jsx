@@ -59,6 +59,7 @@ const StaffGeneralInfoForm = ({ staffData, onClose, onSaveSuccess, isView }) => 
     const { addStaff, modifyStaff } = useStaffStore();
     const [departments, setDepartments] = useState([]);
     const [positions, setPositions] = useState([]);
+    const [avatarUploading, setAvatarUploading] = useState(false);
 
     useEffect(() => {
         const loadRefs = async () => {
@@ -124,7 +125,11 @@ const StaffGeneralInfoForm = ({ staffData, onClose, onSaveSuccess, isView }) => 
         enableReinitialize: true,
         validationSchema: validationSchema,
         onSubmit: async (values) => {
-            const submitValues = { 
+            if (avatarUploading) {
+                toast.warning('Ảnh đại diện đang tải lên, vui lòng chờ xong rồi bấm Lưu lại');
+                return;
+            }
+            const submitValues = {
                 ...values,
                 departmentId: values.department?.id || null,
                 positionId: values.position?.id || null,
@@ -173,7 +178,7 @@ const StaffGeneralInfoForm = ({ staffData, onClose, onSaveSuccess, isView }) => 
     ) : (
         <>
             <Button onClick={onClose} variant="outlined" color="inherit" sx={{ color: 'text.secondary', textTransform: 'none' }}>Hủy bỏ</Button>
-            <Button onClick={formik.handleSubmit} color="primary" variant="contained" sx={{ textTransform: 'none', px: 4, ml: 1 }}>Lưu lại</Button>
+            <Button onClick={formik.handleSubmit} disabled={avatarUploading} color="primary" variant="contained" sx={{ textTransform: 'none', px: 4, ml: 1 }}>{avatarUploading ? 'Đang tải ảnh...' : 'Lưu lại'}</Button>
         </>
     );
 
@@ -184,7 +189,7 @@ const StaffGeneralInfoForm = ({ staffData, onClose, onSaveSuccess, isView }) => 
                 <TabAccordion title="Thông tin cá nhân" open={true}>
                     <Grid container spacing={3}>
                         <Grid item xs={12} md={3}>
-                            <ImageUpload label="Ảnh đại diện" name="avatarUrl" disabled={isView} />
+                            <ImageUpload label="Ảnh đại diện" name="avatarUrl" disabled={isView} onUploadingChange={setAvatarUploading} />
                         </Grid>
                         <Grid item xs={12} md={9} sx={{ marginTop: 2 }}>
                             <Grid container spacing={2}>
