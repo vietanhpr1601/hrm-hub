@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-    Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Grid, IconButton,
+    Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
     LinearProgress, MenuItem, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -10,7 +10,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { toast } from 'sonner';
 import { getProjectById, getProjectWorkingStatuses } from '../../services/projectService';
-import { deleteTask, pagingTasks, saveTask, updateTaskStatus } from '../../services/taskService';
+import { deleteTask, pagingTasks, updateTaskStatus } from '../../services/taskService';
+import QuickTaskDialog, { toTaskForm } from '../Task/components/QuickTaskDialog';
 import useAuthStore from '../../store/useAuthStore';
 import useProjectStore from '../../store/useProjectStore';
 import { ROLES } from '../../constants/roles';
@@ -33,8 +34,6 @@ export const ProgressLine = ({ done = 0, total = 0, value }) => {
     );
 };
 
-const emptyTask = { id: null, name: '', assigneeId: '', endDate: '', description: '' };
-
 const ProjectWorkspace = () => {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -49,7 +48,6 @@ const ProjectWorkspace = () => {
     const [statusFilter, setStatusFilter] = useState('');
     const [editOpen, setEditOpen] = useState(false);
     const [taskForm, setTaskForm] = useState(null);
-    const [saving, setSaving] = useState(false);
     const [toDelete, setToDelete] = useState(null);
 
     const load = useCallback(async () => {
@@ -84,25 +82,7 @@ const ProjectWorkspace = () => {
             await load();
         } catch (failure) { toast.error(errorText(failure, 'Không cập nhật được trạng thái')); }
     };
-    const openTask = (task) => setTaskForm(task ? {
-        id: task.id, name: task.name || '', assigneeId: task.assigneeId || '', description: task.description || '',
-        endDate: task.endTime ? String(task.endTime).slice(0, 10) : '', statusId: task.statusId,
-    } : { ...emptyTask });
-    const submitTask = async () => {
-        if (!taskForm.name.trim()) { toast.error('Nhập tên công việc'); return; }
-        setSaving(true);
-        try {
-            await saveTask({
-                id: taskForm.id, projectId: id, name: taskForm.name.trim(), description: taskForm.description,
-                assigneeId: taskForm.assigneeId || null, priority: 2, statusId: taskForm.statusId || null,
-                endTime: taskForm.endDate ? `${taskForm.endDate}T23:59:00` : null,
-            });
-            toast.success(taskForm.id ? 'Đã cập nhật công việc' : `Đã thêm công việc${taskForm.assigneeId ? ' và gửi email cho người được giao' : ''}`);
-            setTaskForm(null);
-            await load();
-        } catch (failure) { toast.error(errorText(failure, 'Không lưu được công việc')); }
-        finally { setSaving(false); }
-    };
+    const openTask = (task) => setTaskForm(toTaskForm(task));
     const confirmDelete = async () => {
         try { await deleteTask(toDelete.id); toast.success('Đã xóa công việc'); setToDelete(null); await load(); }
         catch (failure) { toast.error(errorText(failure, 'Không xóa được công việc')); }
@@ -201,29 +181,8 @@ const ProjectWorkspace = () => {
             </Paper>
 
             {/* Thêm / sửa công việc */}
-            <Dialog open={Boolean(taskForm)} onClose={() => !saving && setTaskForm(null)} fullWidth maxWidth="sm">
-                <DialogTitle>{taskForm?.id ? 'Sửa công việc' : 'Thêm công việc'}</DialogTitle>
-                <DialogContent>
-                    {taskForm && <Grid container spacing={2} sx={{ mt: 0 }}>
-                        <Grid item xs={12}><TextField label="Tên công việc" required fullWidth size="small" value={taskForm.name}
-                            onChange={(e) => setTaskForm({ ...taskForm, name: e.target.value })} placeholder="VD: Làm trang giỏ hàng" /></Grid>
-                        <Grid item xs={12} sm={7}><TextField select label="Giao cho" fullWidth size="small" value={taskForm.assigneeId}
-                            onChange={(e) => setTaskForm({ ...taskForm, assigneeId: e.target.value })} helperText="Chỉ chọn được người tham gia dự án">
-                            <MenuItem value="">— Chưa giao —</MenuItem>
-                            {members.map((m) => <MenuItem key={m.staffId} value={m.staffId}>{m.displayName}{m.roleName ? ` — ${m.roleName}` : ''}</MenuItem>)}
-                        </TextField></Grid>
-                        <Grid item xs={12} sm={5}><TextField label="Hạn hoàn thành" type="date" fullWidth size="small" InputLabelProps={{ shrink: true }}
-                            value={taskForm.endDate} onChange={(e) => setTaskForm({ ...taskForm, endDate: e.target.value })} /></Grid>
-                        <Grid item xs={12}><TextField label="Mô tả" fullWidth multiline rows={3} size="small" value={taskForm.description}
-                            onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })} /></Grid>
-                        {!taskForm.id && <Grid item xs={12}><Alert severity="info">Công việc mới có trạng thái “Chưa làm”. Người được giao nhận email thông báo và tự cập nhật Đang làm / Hoàn thành.</Alert></Grid>}
-                    </Grid>}
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setTaskForm(null)} disabled={saving}>Hủy</Button>
-                    <Button variant="contained" onClick={submitTask} disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu'}</Button>
-                </DialogActions>
-            </Dialog>
+            <QuickTaskDialog open={Boolean(taskForm)} projectId={id} members={members} task={taskForm}
+                onClose={() => setTaskForm(null)} onSaved={load} />
 
             {/* Xác nhận xóa */}
             <Dialog open={Boolean(toDelete)} onClose={() => setToDelete(null)}>

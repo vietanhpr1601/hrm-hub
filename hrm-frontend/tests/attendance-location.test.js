@@ -64,12 +64,12 @@ test('keeps improving samples without accepting provisional fixes and stops at t
   assert.deepEqual(progress, [120, 35, 20]);
 });
 
-test('accepts unchanged best coordinates at deadline even if a later fix is worse', async t => {
+test('accepts unchanged best coordinates after three seconds even if a later fix is worse', async t => {
   const gps = browser(t);
   const pending = requestFreshLocation(gps.config);
   gps.emit(position(10.1234567, 106.9876543, 35.123, now));
   gps.emit(position(11, 107, 120, now + 1));
-  gps.tick(24999);
+  gps.tick(2999);
   assert.deepEqual(gps.cleared, []);
   gps.tick(1);
   assert.deepEqual(await pending, { latitude: 10.1234567, longitude: 106.9876543, locationAccuracy: 35.123, locationCapturedAt: new Date(now).toISOString() });
@@ -89,6 +89,20 @@ test('accepts exact accuracy threshold but rejects any excess with the actual be
   gps.tick(25000);
   await rejected;
   assert.deepEqual(gps.cleared, [0, 1]);
+});
+
+test('keeps listening after three seconds and takes the first fix within the limit', async t => {
+  const gps = browser(t);
+  let settled = false;
+  const pending = requestFreshLocation(gps.config).then(result => { settled = true; return result; });
+  gps.emit(position(1, 2, 350));
+  gps.tick(3000);
+  gps.emit(position(3, 4, 100.01, now + 3000));
+  await flush();
+  assert.equal(settled, false);
+  gps.emit(position(5, 6, 80, now + 3001));
+  assert.equal((await pending).latitude, 5);
+  assert.deepEqual(gps.cleared, [0]);
 });
 
 test('ignores out of order callbacks and chooses the latest equally accurate valid fix', async t => {

@@ -1,7 +1,6 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Grid, IconButton, Paper, Chip, LinearProgress, Tooltip } from '@mui/material';
-import EditIcon from '@mui/icons-material/Edit';
+import { Button, IconButton, Paper, Chip, LinearProgress, Tooltip } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
@@ -14,9 +13,6 @@ import ProjectForm from './components/ProjectForm';
 import ConfirmationDialog from '../../components/ui/ConfirmationDialog';
 import useProjectStore from '../../store/useProjectStore';
 import ListToolbar from '../../components/ui/ListToolbar';
-import FilterPanel from '../../components/ui/FilterPanel';
-import SelectInput from '../../components/ui/SelectInput';
-import { Formik } from 'formik';
 import { toast } from 'sonner';
 import { formatDate } from '../../LocalFunction';
 import PermissionGuard from '../../components/auth/PermissionGuard';
@@ -33,7 +29,6 @@ const ProjectList = () => {
     const [openUnfinishConfirm, setOpenUnfinishConfirm] = useState(false);
     const [projectToFinish, setProjectToFinish] = useState(null);
     const [projectToUnfinish, setProjectToUnfinish] = useState(null);
-    const [filterOpen, setFilterOpen] = useState(false);
 
     const { 
         projects, 
@@ -56,12 +51,16 @@ const ProjectList = () => {
         setFilters,
     } = useProjectStore();
 
-    const formikRef = useRef();
     const [searchDraft, setSearchDraft] = useState(keyword || '');
 
     useEffect(() => {
         setSearchDraft(keyword || '');
     }, [keyword]);
+
+    // Trang chỉ còn ô tìm kiếm: bỏ điều kiện lọc cũ (trạng thái hoàn thành) nếu còn lưu từ trước.
+    useEffect(() => {
+        if (filters && Object.keys(filters).length) setFilters({});
+    }, []);
 
     useEffect(() => {
         loadProjects();
@@ -74,10 +73,6 @@ const ProjectList = () => {
 
     const handleView = (proj) => {
         navigate(`/projects/${proj.id}/view`);
-    };
-
-    const handleEdit = (proj) => {
-        navigate(`/projects/${proj.id}/edit`);
     };
 
     const handleDelete = (proj) => {
@@ -126,18 +121,6 @@ const ProjectList = () => {
         setKeyword(searchDraft);
     };
 
-    const handleApplyFilters = () => {
-        setKeyword(searchDraft);
-        formikRef.current?.handleSubmit();
-    };
-
-    const handleReset = () => {
-        setSearchDraft('');
-        formikRef.current?.resetForm();
-        setKeyword('');
-        setFilters({});
-    };
-
     const columns = [
         { 
             title: 'Thao tác', 
@@ -156,7 +139,6 @@ const ProjectList = () => {
                         <IconButton size="small" sx={{ color: '#1976d2' }} onClick={() => handleView(rowData)} title="Xem chi tiết"><VisibilityIcon fontSize="small" /></IconButton>
                         {canManageRow && (
                             <>
-                                <IconButton size="small" sx={{ color: '#1976d2' }} onClick={() => handleEdit(rowData)} title="Sửa"><EditIcon fontSize="small" /></IconButton>
                                 {!rowData.isFinished && (
                                     <IconButton size="small" sx={{ color: '#2e7d32' }} onClick={() => handleFinish(rowData)} title="Đánh dấu hoàn thành"><CheckCircleIcon fontSize="small" /></IconButton>
                                 )}
@@ -263,61 +245,13 @@ const ProjectList = () => {
     return (
         <>
             <Paper elevation={0} className="p-4 border border-border">
-                <Formik
-                    innerRef={formikRef}
-                    initialValues={{
-                        isFinished: ''
-                    }}
-                    onSubmit={(values) => {
-                        const statusFilter = {};
-                        if (values.isFinished !== '') {
-                            statusFilter.isFinished = values.isFinished === 'true';
-                        }
-                        setFilters(statusFilter);
-                    }}
-                >
-                    {() => (
-                        <>
-                            <ListToolbar
-                                searchDraft={searchDraft}
-                                onSearchDraftChange={setSearchDraft}
-                                onSearch={handleSearch}
-                                onReset={handleReset}
-                                onAdd={canAdd ? handleAdd : undefined}
-                                addLabel="Thêm dự án"
-                                filter={{
-                                    open: filterOpen,
-                                    onToggle: setFilterOpen,
-                                    activeCount: Object.keys(filters).length
-                                }}
-                            />
-
-                            <FilterPanel
-                                open={filterOpen}
-                                onOpenChange={setFilterOpen}
-                                onApply={handleApplyFilters}
-                                onReset={handleReset}
-                            >
-                                 <Grid container spacing={2}>
-                                    <Grid item xs={12} sm={6}>
-                                        <SelectInput
-                                            name="isFinished"
-                                            label="Trạng thái hoàn thành"
-                                            options={[
-                                                { value: '', name: 'Tất cả' },
-                                                { value: 'false', name: 'Đang thực hiện' },
-                                                { value: 'true', name: 'Đã hoàn thành' }
-                                            ]}
-                                            keyValue="value"
-                                            displayvalue="name"
-                                            hideNullOption={true}
-                                        />
-                                    </Grid>
-                                </Grid>
-                            </FilterPanel>
-                        </>
-                    )}
-                </Formik>
+                <ListToolbar
+                    searchDraft={searchDraft}
+                    onSearchDraftChange={setSearchDraft}
+                    onSearch={handleSearch}
+                    onAdd={canAdd ? handleAdd : undefined}
+                    addLabel="Thêm dự án"
+                />
 
                 <Table 
                     columns={columns} 

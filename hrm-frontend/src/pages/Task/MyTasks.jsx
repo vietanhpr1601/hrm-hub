@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    Alert, Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Grid, MenuItem, Paper,
+    Alert, Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, MenuItem, Paper,
     Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography
 } from '@mui/material';
 import { toast } from 'sonner';
@@ -91,13 +91,14 @@ const MyTasks = () => {
             </Paper>
 
             <Paper elevation={0} className="p-4 border border-border">
-                <Typography variant="subtitle1" fontWeight="bold" gutterBottom>Dự án của tôi ({projects.length})</Typography>
+                <Typography variant="subtitle1" fontWeight="bold" sx={{ mb: 2 }}>Dự án của tôi ({projects.length})</Typography>
                 {!projects.length ? <Alert severity="info">Bạn chưa tham gia dự án nào.</Alert> : (
-                    <Grid container spacing={2}>{projects.map((p) => {
+                    // Lưới CSS thay cho Grid: theme chung ép paddingTop = 0 cho Grid item nên thẻ bị đè lên tiêu đề.
+                    <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' } }}>{projects.map((p) => {
                         const me = (p.staffs || []).find((s) => s.staffId === user?.staffId);
                         return (
-                            <Grid item xs={12} md={6} lg={4} key={p.id}>
-                                <Card variant="outlined"><CardActionArea onClick={() => navigate(`/projects/${p.id}/view`)}><CardContent>
+                            <Box key={p.id}>
+                                <Card variant="outlined" sx={{ height: '100%' }}><CardActionArea onClick={() => navigate(`/projects/${p.id}/view`)} sx={{ height: '100%' }}><CardContent>
                                     <Typography fontWeight="bold">{p.name}</Typography>
                                     <Typography variant="caption" color="text.secondary">{p.code}{p.companyName ? ` · ${p.companyName}` : ''}</Typography>
                                     <Typography variant="body2" sx={{ mt: 1 }}>Vai trò của bạn: <b>{me?.roleName || (me?.projectRole === 'MANAGER' ? 'Quản lý dự án' : 'Người thực hiện')}</b></Typography>
@@ -106,9 +107,9 @@ const MyTasks = () => {
                                     <Typography variant="caption" color="text.secondary">Tiến độ dự án</Typography>
                                     <ProgressLine done={p.taskDone} total={p.taskTotal} value={p.progress} />
                                 </CardContent></CardActionArea></Card>
-                            </Grid>
+                            </Box>
                         );
-                    })}</Grid>
+                    })}</Box>
                 )}
             </Paper>
         </div>

@@ -1,27 +1,20 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { Paper, Tabs, Tab, Box, Typography, Button, Chip, IconButton, MenuItem, TextField as MuiTextField } from '@mui/material';
-import { getProjects } from '../../services/projectService';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
-import VisibilityIcon from '@mui/icons-material/Visibility';
+import React, { useEffect, useState } from 'react';
+import { Paper, Tabs, Tab, Box, Typography, Button, Chip, MenuItem, TextField as MuiTextField } from '@mui/material';
+import { getProjects, getProjectById } from '../../services/projectService';
 import AddIcon from '@mui/icons-material/Add';
-import { Formik } from 'formik';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 
 // UI components
 import Table from '../../components/ui/Table';
-import ListToolbar from '../../components/ui/ListToolbar';
-import FilterPanel from '../../components/ui/FilterPanel';
 import ConfirmationDialog from '../../components/ui/ConfirmationDialog';
-import TaskListFilter from './components/TaskListFilter';
 import TaskFormDialog from './components/TaskFormDialog';
+import QuickTaskDialog, { toTaskForm } from './components/QuickTaskDialog';
 import KanbanBoard from './components/KanbanBoard';
 import { TabComponent } from '../../components/ui/Tab';
 
 // Zustand stores
 import useTaskStore from '../../store/useTaskStore';
-import { TASK_PRIORITY_LABELS, TASK_PRIORITY_COLORS } from '../../constants/taskConstants';
 import { formatDate } from '../../LocalFunction';
 import localStorageService from '../../services/localStorageService';
 import PermissionGuard from '../../components/auth/PermissionGuard';
@@ -36,7 +29,6 @@ const TaskList = () => {
     const projectKey = username ? `task_filter_project_${username}` : 'task_filter_project';
     const assigneeKey = username ? `task_filter_assignee_${username}` : 'task_filter_assignee';
     const [activeTab, setActiveTab] = useState(1); // 0 = Table, 1 = Kanban
-    const [filterOpen, setFilterOpen] = useState(false);
 
     const {
         tasks,
@@ -50,9 +42,7 @@ const TaskList = () => {
         openForm,
         setOpenForm,
         selectedTask,
-        setSelectedTask,
         isViewMode,
-        setIsViewMode,
         keyword,
         setKeyword,
         filters,
@@ -61,18 +51,12 @@ const TaskList = () => {
         openConfirm,
         setOpenConfirm,
         taskToDelete,
-        setTaskToDelete,
-        editTask,
-        viewTask,
-        initiateDelete
+        setTaskToDelete
     } = useTaskStore();
 
     const currentProjectId = filters.projectId?.id || filters.projectId;
     const { isProjectManager } = useProjectPermission(currentProjectId);
     const canManageTasks = useAuthStore.getState().hasPermission('PROJECT_MANAGE') || isProjectManager;
-
-    const formikRef = useRef();
-    const [searchDraft, setSearchDraft] = useState(keyword || '');
 
     // Ô chọn dự án luôn hiện ở đầu trang; tự chọn dự án đầu tiên để không phải mở bộ lọc.
     const [projects, setProjects] = useState(null);
@@ -87,8 +71,6 @@ const TaskList = () => {
         const value = { id: project.id, name: project.name };
         localStorageService.setItem(projectKey, value);
         localStorageService.removeItem(assigneeKey);
-        formikRef.current?.setFieldValue('projectId', value);
-        formikRef.current?.setFieldValue('assigneeId', null);
         setFilters({ projectId: project.id });
     };
     useEffect(() => {
@@ -96,23 +78,18 @@ const TaskList = () => {
     }, [projects, currentProjectId]);
     const currentProject = projects?.find(p => p.id === currentProjectId);
 
+    // Trang không còn ô tìm kiếm và bộ lọc nâng cao: chỉ lọc theo dự án đang chọn,
+    // bỏ từ khóa và các điều kiện lọc cũ (người phụ trách, trạng thái...) còn lưu từ trước.
     useEffect(() => {
-        setSearchDraft(keyword || '');
-    }, [keyword]);
-
-    // Đồng bộ bộ lọc từ localStorage vào store khi component mount hoặc username thay đổi
-    useEffect(() => {
+        if (keyword) setKeyword('');
         if (username) {
             // Mở từ trang dự án (/tasks/board?projectId=...) thì chọn sẵn dự án đó.
             const fromUrl = new URLSearchParams(window.location.search).get('projectId');
             const savedProject = fromUrl || localStorageService.getItem(projectKey);
-            const savedAssignee = localStorageService.getItem(assigneeKey);
+            localStorageService.removeItem(assigneeKey);
             const initialFilters = {};
             if (savedProject) {
                 initialFilters.projectId = savedProject.id || savedProject;
-            }
-            if (savedAssignee) {
-                initialFilters.assigneeId = savedAssignee.id || savedAssignee;
             }
             if (JSON.stringify(initialFilters) !== JSON.stringify(filters)) {
                 setFilters(initialFilters);
@@ -137,57 +114,30 @@ const TaskList = () => {
         }
     }, [filters.projectId, filters.assigneeId, filters.priority, filters.activityId, keyword, activeTab]);
 
-    const handleSearch = () => {
-        setKeyword(searchDraft);
-    };
-
-    const handleReset = () => {
-        setSearchDraft('');
-        localStorageService.removeItem(projectKey);
-        localStorageService.removeItem(assigneeKey);
-        formikRef.current?.resetForm({
-            values: {
-                projectId: null,
-                assigneeId: null,
-                priority: '',
-                statusId: null,
-                activityId: null
-            }
-        });
-        setKeyword('');
-        setFilters({});
-    };
-
-    const handleApplyFilters = () => {
-        setKeyword(searchDraft);
-        formikRef.current?.handleSubmit();
-    };
-
-    const handleAdd = () => {
-        setIsViewMode(false);
-        const selectedProj = formikRef.current?.values?.projectId;
-        const savedProject = localStorageService.getItem(projectKey);
-        if (selectedProj) {
-            setSelectedTask({ projectId: selectedProj });
-        } else if (savedProject) {
-            setSelectedTask({ projectId: savedProject });
-        } else if (filters.projectId) {
-            setSelectedTask({ projectId: filters.projectId });
-        } else {
-            setSelectedTask(null);
+    // Thêm công việc dùng hộp thoại gọn giống trang dự án; người được giao chọn trong thành viên dự án.
+    const [quickTask, setQuickTask] = useState(null);
+    const [members, setMembers] = useState([]);
+    useEffect(() => {
+        let active = true;
+        setMembers([]);
+        if (currentProjectId) {
+            getProjectById(currentProjectId).then(res => { if (active) setMembers(res?.data?.staffs || []); })
+                .catch(() => { if (active) setMembers([]); });
         }
-        setOpenForm(true);
+        return () => { active = false; };
+    }, [currentProjectId]);
+    const reloadAfterSave = async () => {
+        if (activeTab === 0) loadTasks();
+        else if (currentProjectId) loadKanbanData(currentProjectId);
+        try {
+            const res = await getProjects();
+            setProjects((res?.data || []).filter(p => !p.isFinished || p.id === currentProjectId));
+        } catch { /* giữ danh sách cũ */ }
     };
 
-    const handleAddForStatus = (statusId) => {
-        setIsViewMode(false);
-        const savedProject = localStorageService.getItem(projectKey);
-        setSelectedTask({
-            projectId: savedProject || filters.projectId,
-            statusId: statusId
-        });
-        setOpenForm(true);
-    };
+    const handleAdd = () => setQuickTask(toTaskForm(null));
+
+    const handleAddForStatus = (statusId) => setQuickTask(toTaskForm(null, { statusId }));
 
     const confirmDelete = async () => {
         if (taskToDelete?.id) {
@@ -203,29 +153,6 @@ const TaskList = () => {
     };
 
     const columns = [
-        {
-            title: 'Thao tác',
-            field: 'actions',
-            width: 130,
-            align: 'center',
-            render: (rowData) => (
-                <div className="flex items-center justify-center space-x-1">
-                    <IconButton size="small" sx={{ color: '#1976d2' }} onClick={() => viewTask(rowData)} title="Xem chi tiết">
-                        <VisibilityIcon fontSize="small" />
-                    </IconButton>
-                    {canManageTasks && (
-                        <>
-                            <IconButton size="small" color="primary" onClick={() => editTask(rowData)} title="Sửa">
-                                <EditIcon fontSize="small" />
-                            </IconButton>
-                            <IconButton size="small" color="error" onClick={() => initiateDelete(rowData)} title="Xóa">
-                                <DeleteIcon fontSize="small" />
-                            </IconButton>
-                        </>
-                    )}
-                </div>
-            )
-        },
         {
             title: 'Mã',
             field: 'code',
@@ -273,21 +200,6 @@ const TaskList = () => {
             render: (rowData) => <span>{rowData.assigneeName || '—'}</span>
         },
         {
-            title: 'Độ ưu tiên',
-            field: 'priority',
-            width: 110,
-            render: (rowData) => (
-                <Chip
-                    label={TASK_PRIORITY_LABELS[rowData.priority]}
-                    size="small"
-                    style={{
-                        backgroundColor: `${TASK_PRIORITY_COLORS[rowData.priority]}15`,
-                        color: TASK_PRIORITY_COLORS[rowData.priority]
-                    }}
-                />
-            )
-        },
-        {
             title: 'Ngày tạo',
             field: 'createDate',
             width: 130,
@@ -298,73 +210,7 @@ const TaskList = () => {
     return (
         <>
             <Paper elevation={0} className="p-4 border border-border">
-                <Formik
-                    innerRef={formikRef}
-                    initialValues={{
-                        projectId: localStorageService.getItem(projectKey) || null,
-                        assigneeId: localStorageService.getItem(assigneeKey) || null,
-                        priority: '',
-                        statusId: null,
-                        activityId: null
-                    }}
-                    onSubmit={(values) => {
-                        const newFilters = {};
-                        if (values.projectId) {
-                            newFilters.projectId = values.projectId.id || values.projectId;
-                            localStorageService.setItem(projectKey, values.projectId);
-                            
-                            if (values.assigneeId) {
-                                newFilters.assigneeId = values.assigneeId.id || values.assigneeId;
-                                localStorageService.setItem(assigneeKey, values.assigneeId);
-                            } else {
-                                localStorageService.removeItem(assigneeKey);
-                            }
-
-                            if (values.statusId) {
-                                newFilters.statusId = values.statusId.id || values.statusId;
-                            }
-                            if (values.activityId) {
-                                newFilters.activityId = values.activityId.id || values.activityId;
-                            }
-                        } else {
-                            localStorageService.removeItem(projectKey);
-                            localStorageService.removeItem(assigneeKey);
-                        }
-                        if (values.priority !== '') {
-                            newFilters.priority = Number(values.priority);
-                        }
-                        setFilters(newFilters);
-                    }}
-                >
-                    {() => (
-                        <>
-                            <ListToolbar
-                                searchDraft={searchDraft}
-                                onSearchDraftChange={setSearchDraft}
-                                onSearch={handleSearch}
-                                onReset={handleReset}
-                                onAdd={canManageTasks ? handleAdd : undefined}
-                                addLabel="Thêm công việc"
-                                filter={{
-                                    open: filterOpen,
-                                    onToggle: setFilterOpen,
-                                    activeCount: Object.keys(filters).length
-                                }}
-                            />
-
-                            <FilterPanel
-                                open={filterOpen}
-                                onOpenChange={setFilterOpen}
-                                onApply={handleApplyFilters}
-                                onReset={handleReset}
-                            >
-                                <TaskListFilter />
-                            </FilterPanel>
-                        </>
-                    )}
-                </Formik>
-
-                <Box className="flex flex-wrap items-center gap-3 mt-3">
+                <Box className="flex flex-wrap items-center gap-3">
                     <MuiTextField select size="small" label="Dự án" value={currentProjectId || ''} sx={{ minWidth: 320 }}
                         onChange={(event) => selectProject(projects?.find(p => p.id === event.target.value))}
                         disabled={!projects?.length}>
@@ -377,6 +223,12 @@ const TaskList = () => {
                     )}
                     {projects && !projects.length && (
                         <Typography variant="body2" color="text.secondary">Chưa có dự án nào. Tạo dự án ở mục “Dự án” trước, rồi quay lại giao việc.</Typography>
+                    )}
+                    {canManageTasks && (
+                        <Button variant="contained" size="small" onClick={handleAdd} startIcon={<AddIcon fontSize="small" />}
+                            className="normal-case whitespace-nowrap !shadow-none" sx={{ ml: 'auto' }}>
+                            Thêm công việc
+                        </Button>
                     )}
                 </Box>
 
@@ -403,9 +255,6 @@ const TaskList = () => {
                                             <Typography className="text-gray-500 mb-2 font-medium">
                                                 Chọn dự án ở ô “Dự án” phía trên để xem công việc
                                             </Typography>
-                                            <Button variant="outlined" onClick={() => setFilterOpen(true)} startIcon={<AddIcon />}>
-                                                Mở bộ lọc dự án
-                                            </Button>
                                         </Box>
                                     )}
                                 </>
@@ -416,8 +265,9 @@ const TaskList = () => {
                             content: (
                                 <>
                                     {currentProjectId ? (
-                                        <KanbanBoard 
-                                            onAddTask={handleAddForStatus} 
+                                        <KanbanBoard
+                                            onAddTask={handleAddForStatus}
+                                            onEditTask={(task) => setQuickTask(toTaskForm(task))}
                                             canManage={canManageTasks}
                                         />
                                     ) : (
@@ -425,9 +275,6 @@ const TaskList = () => {
                                             <Typography className="text-gray-500 mb-2 font-medium">
                                                 Chọn dự án ở ô “Dự án” phía trên để xem bảng Kanban
                                             </Typography>
-                                            <Button variant="outlined" onClick={() => setFilterOpen(true)} startIcon={<AddIcon />}>
-                                                Mở bộ lọc dự án
-                                            </Button>
                                         </Box>
                                     )}
                                 </>
@@ -462,6 +309,10 @@ const TaskList = () => {
                     }}
                 />
             )}
+
+            {/* Thêm công việc (hộp thoại gọn) */}
+            <QuickTaskDialog open={Boolean(quickTask)} projectId={currentProjectId} members={members} task={quickTask}
+                onClose={() => setQuickTask(null)} onSaved={reloadAfterSave} />
 
             {/* Dialog Xác nhận xóa */}
             <ConfirmationDialog

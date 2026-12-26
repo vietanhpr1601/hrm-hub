@@ -62,14 +62,14 @@ public class StaffController {
     @GetMapping("/departments")
     @PreAuthorize("@access.any(authentication, 'DEPARTMENT_VIEW', 'POSITION_VIEW', 'POSITION_MANAGE', 'STAFF_VIEW', 'STAFF_CREATE', 'STAFF_UPDATE', 'STAFF_IMPORT', 'ATTENDANCE_VIEW', 'ATTENDANCE_APPROVE', 'LEAVE_VIEW', 'PAYROLL_VIEW', 'RECRUITMENT_VIEW', 'RECRUITMENT_MANAGE')")
     public ResponseEntity<ApiResponse<List<hrm.model.Department>>> getAllDepartments() {
-        List<hrm.model.Department> result = departmentRepository.findAll();
+        List<hrm.model.Department> result = departmentRepository.findAll().stream().filter(d -> !Boolean.TRUE.equals(d.getIsDeleted())).toList();
         return ResponseEntity.ok(ApiResponse.success("Lấy toàn bộ danh sách phòng ban thành công", result));
     }
 
     @GetMapping("/positions")
     @PreAuthorize("@access.any(authentication, 'POSITION_VIEW', 'STAFF_VIEW', 'STAFF_CREATE', 'STAFF_UPDATE', 'STAFF_IMPORT', 'LEAVE_VIEW', 'RECRUITMENT_VIEW', 'RECRUITMENT_MANAGE')")
     public ResponseEntity<ApiResponse<List<hrm.model.Position>>> getAllPositions() {
-        List<hrm.model.Position> result = positionRepository.findAll();
+        List<hrm.model.Position> result = positionRepository.findAll().stream().filter(p -> !Boolean.TRUE.equals(p.getIsDeleted())).toList();
         return ResponseEntity.ok(ApiResponse.success("Lấy toàn bộ danh sách chức danh thành công", result));
     }
 

@@ -1,11 +1,10 @@
 import React from 'react';
 import { Draggable } from '@hello-pangea/dnd';
-import { Card, CardContent, Typography, Box, Chip, IconButton, Avatar, Tooltip } from '@mui/material';
+import { Card, CardContent, Typography, Box, IconButton, Avatar, Tooltip } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import VisibilityIcon from '@mui/icons-material/Visibility';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
-import { TASK_PRIORITY_LABELS, TASK_PRIORITY_COLORS } from '../../../constants/taskConstants';
+import { TASK_PRIORITY_COLORS } from '../../../constants/taskConstants';
 import { formatDate } from '../../../LocalFunction';
 import useTaskStore from '../../../store/useTaskStore';
 import PermissionGuard from '../../../components/auth/PermissionGuard';
@@ -13,8 +12,8 @@ import { ROLES } from '../../../constants/roles';
 import useAuthStore from '../../../store/useAuthStore';
 import useProjectPermission from '../../../hooks/useProjectPermission';
 
-const TaskCard = ({ task, index }) => {
-    const { editTask, viewTask, initiateDelete } = useTaskStore();
+const TaskCard = ({ task, index, onEdit }) => {
+    const { editTask, initiateDelete } = useTaskStore();
     const hasRole = useAuthStore((state) => state.hasRole);
 
     const isSystemManager = useAuthStore.getState().hasPermission('PROJECT_MANAGE');
@@ -28,7 +27,8 @@ const TaskCard = ({ task, index }) => {
         return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
     };
 
-    const isOverdue = task.endTime && new Date(task.endTime) < new Date() && task.statusCode !== 'COMPLETED';
+    const isDone = task.statusCode === 'DONE' || task.statusCode === 'COMPLETED';
+    const isOverdue = task.endTime && new Date(task.endTime) < new Date() && !isDone;
 
     return (
         <Draggable draggableId={task.id} index={index}>
@@ -50,15 +50,10 @@ const TaskCard = ({ task, index }) => {
                                 {task.code}
                             </Typography>
                              <Box className="flex items-center space-x-0.5">
-                                <Tooltip title="Xem chi tiết">
-                                    <IconButton size="small" sx={{ color: '#1976d2' }} onClick={() => viewTask(task)}>
-                                        <VisibilityIcon fontSize="inherit" style={{ fontSize: '14px' }} />
-                                    </IconButton>
-                                </Tooltip>
                                 {canManage && (
                                     <>
                                         <Tooltip title="Sửa">
-                                            <IconButton size="small" onClick={() => editTask(task)}>
+                                            <IconButton size="small" onClick={() => (onEdit ? onEdit(task) : editTask(task))}>
                                                 <EditIcon fontSize="inherit" style={{ fontSize: '14px' }} />
                                             </IconButton>
                                         </Tooltip>
@@ -89,28 +84,30 @@ const TaskCard = ({ task, index }) => {
                         <Divider className="my-2" />
 
                         <Box className="flex justify-between items-center mt-2">
-                            <Box className="flex items-center space-x-1">
-                                <CalendarTodayIcon style={{ fontSize: '12px', color: isOverdue ? '#f44336' : '#757575' }} />
-                                <Typography 
-                                    variant="caption" 
-                                    style={{ color: isOverdue ? '#f44336' : '#757575' }}
-                                    className={isOverdue ? 'font-semibold' : ''}
-                                >
-                                    {task.startTime ? formatDate(task.startTime, "DD/MM") : '—'}
-                                </Typography>
+                            <Box className="flex flex-col gap-0.5">
+                                <Tooltip title="Ngày bắt đầu">
+                                    <Box className="flex items-center space-x-1">
+                                        <CalendarTodayIcon style={{ fontSize: '12px', color: '#757575' }} />
+                                        <Typography variant="caption" style={{ color: '#757575' }}>
+                                            Bắt đầu: {task.startTime ? formatDate(task.startTime, 'dd/MM/yyyy') : 'Chưa đặt'}
+                                        </Typography>
+                                    </Box>
+                                </Tooltip>
+                                <Tooltip title={isOverdue ? 'Đã quá hạn' : 'Hạn hoàn thành'}>
+                                    <Box className="flex items-center space-x-1">
+                                        <CalendarTodayIcon style={{ fontSize: '12px', color: isOverdue ? '#f44336' : '#757575' }} />
+                                        <Typography
+                                            variant="caption"
+                                            style={{ color: isOverdue ? '#f44336' : '#757575' }}
+                                            className={isOverdue ? 'font-semibold' : ''}
+                                        >
+                                            Hạn: {task.endTime ? formatDate(task.endTime, 'dd/MM/yyyy') : 'Chưa đặt'}
+                                        </Typography>
+                                    </Box>
+                                </Tooltip>
                             </Box>
 
                             <Box className="flex items-center space-x-2">
-                                <Chip 
-                                    label={TASK_PRIORITY_LABELS[task.priority]} 
-                                    size="small"
-                                    style={{
-                                        backgroundColor: `${TASK_PRIORITY_COLORS[task.priority]}15`,
-                                        color: TASK_PRIORITY_COLORS[task.priority],
-                                        fontSize: '10px',
-                                        height: '20px'
-                                    }}
-                                />
                                 <Tooltip title={task.assigneeName || "Chưa có người phụ trách"}>
                                     <Avatar 
                                         sx={{ 

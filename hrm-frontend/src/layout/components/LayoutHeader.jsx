@@ -13,6 +13,8 @@ import DarkModeIcon from '@mui/icons-material/DarkMode'
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline'
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
 import LogoutIcon from '@mui/icons-material/Logout'
+import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined'
+import ChangePasswordDialog from './ChangePasswordDialog'
 import AccessTimeIcon from '@mui/icons-material/AccessTime'
 import InfoIcon from '@mui/icons-material/Info'
 import LocationOnIcon from '@mui/icons-material/LocationOn'
@@ -25,7 +27,7 @@ import useAuthStore from '@/store/useAuthStore'
 import useTimesheetStore from '@/store/useTimesheetStore'
 import useShiftWorkStore from '@/store/useShiftWorkStore'
 import { getTimesheetByStaffAndRange, getAttendanceLocationPolicy } from '@/services/timesheetService'
-import { attendanceSessionKey, createLocationRequestManager, formatLocationAccuracy, isLocationCancelled, validateAttendanceLocation, getLocationMapUrl } from '@/utils/attendanceLocation'
+import { attendanceSessionKey, createLocationRequestManager, formatLocationAccuracy, isLocationCancelled, validateAttendanceLocation, getLocationMapUrl, LOCATION_QUICK_MS } from '@/utils/attendanceLocation'
 import { usePermissions } from '@/hooks/usePermission'
 import ConfirmationDialog from '@/components/ui/ConfirmationDialog'
 import Avatar from '@/components/ui/Avatar'
@@ -48,6 +50,7 @@ const LayoutHeader = () => {
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
   const [showConfirmLogout, setShowConfirmLogout] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   // Quick Timekeeping Dialog States
   const [timekeepingOpen, setTimekeepingOpen] = useState(false);
@@ -471,7 +474,15 @@ const LayoutHeader = () => {
             <PersonOutlineIcon className="text-foreground group-hover:text-sidebar-accent-foreground w-[18px] h-[18px] min-w-[18px]" />
             Trang cá nhân
           </MenuItem>
-          
+
+          <MenuItem
+            onClick={() => { handleClose(); setChangePasswordOpen(true); }}
+            className="mx-1 my-0.5 px-3 py-2.5 rounded-md text-sm text-foreground hover:bg-sidebar-accent/40 hover:text-sidebar-accent-foreground flex items-center gap-3 group transition-colors cursor-pointer"
+          >
+            <KeyOutlinedIcon className="text-foreground group-hover:text-sidebar-accent-foreground w-[18px] h-[18px] min-w-[18px]" />
+            Đổi mật khẩu
+          </MenuItem>
+
           <MenuItem 
             onClick={handleClose}
             className="mx-1 my-0.5 px-3 py-2.5 rounded-md text-sm text-foreground hover:bg-sidebar-accent/40 hover:text-sidebar-accent-foreground flex items-center gap-3 group transition-colors cursor-pointer"
@@ -489,6 +500,8 @@ const LayoutHeader = () => {
           </MenuItem>
         </Menu>
  
+        <ChangePasswordDialog open={changePasswordOpen} onClose={() => setChangePasswordOpen(false)} />
+
         {/* Confirmation Dialog for Logging out */}
         <ConfirmationDialog
           open={showConfirmLogout}
@@ -567,7 +580,7 @@ const LayoutHeader = () => {
                     <LocationOnIcon color="primary" fontSize="small" />
                     <Typography variant="subtitle2">Vị trí hiện tại</Typography>
                   </Box>
-                  {locationPolicy && <Typography variant="body2">Sai số tối đa cho phép: {formatLocationAccuracy(locationPolicy.maxAccuracyMeters)} m · Lấy vị trí tối đa {locationPolicy.acquisitionTimeoutMs / 1000} giây</Typography>}
+                  {locationPolicy && <Typography variant="body2">Sai số tối đa cho phép: {formatLocationAccuracy(locationPolicy.maxAccuracyMeters)} m · Lấy vị trí khoảng {LOCATION_QUICK_MS / 1000} giây, tín hiệu yếu có thể chờ tới {locationPolicy.acquisitionTimeoutMs / 1000} giây</Typography>}
                   {locationLoading && <Box className="space-y-1">
                     <Box className="flex items-center gap-2"><CircularProgress size={16} /><Typography variant="body2">{locationPolicy ? 'Đang cải thiện vị trí…' : 'Đang tải cấu hình vị trí…'}</Typography></Box>
                     {bestLocationSample && <Typography variant="body2" color={bestLocationSample.locationAccuracy > locationPolicy?.maxAccuracyMeters ? 'warning.main' : 'text.secondary'}>Sai số tốt nhất: ±{formatLocationAccuracy(bestLocationSample.locationAccuracy)} m. Đang chờ vị trí chính xác hơn.</Typography>}

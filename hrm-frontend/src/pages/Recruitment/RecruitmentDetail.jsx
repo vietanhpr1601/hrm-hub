@@ -424,7 +424,7 @@ const RecruitmentDetail = () => {
                                         sx={{ fontSize: '12px', height: '30px' }}
                                         disabled={!canManageCandidates}
                                     >
-                                        {CANDIDATE_STATUSES.map(opt => (
+                                        {CANDIDATE_STATUSES.filter(opt => opt.value !== 'ONBOARDED').map(opt => (
                                             <MenuItem key={opt.value} value={opt.value} sx={{ fontSize: '12px' }}>
                                                 {opt.label}
                                             </MenuItem>

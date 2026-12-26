@@ -210,7 +210,7 @@ const CandidateFormDialog = ({
                         <SelectInput
                             name="status"
                             label="Trạng thái tuyển dụng"
-                            options={CANDIDATE_STATUSES}
+                            options={CANDIDATE_STATUSES.filter(opt => opt.value !== 'ONBOARDED' || candidateInput?.status === 'ONBOARDED')}
                             keyValue="value"
                             displayvalue="label"
                             fullWidth

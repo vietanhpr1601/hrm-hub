@@ -172,23 +172,13 @@ const ProjectGeneralInfo = ({ isViewMode = false, onSaved }) => {
                         />
                     </Grid>
 
-                    {/* Công ty / khách hàng và tiến độ */}
-                    <Grid item xs={12} sm={6}>
-                        <TextField 
-                            label="Công ty / Khách hàng" 
-                            name="companyName" 
+                    {/* Công ty / khách hàng (tiến độ được tính tự động theo số công việc đã hoàn thành) */}
+                    <Grid item xs={12}>
+                        <TextField
+                            label="Công ty / Khách hàng"
+                            name="companyName"
                             placeholder="VD: Công ty CP ABC"
                             disabled={isViewMode}
-                        />
-                    </Grid>
-                    <Grid item xs={12} sm={6}>
-                        <TextField 
-                            label="Tiến độ (%)" 
-                            name="progress" 
-                            type="number"
-                            inputProps={{ min: 0, max: 100 }}
-                            disabled={isViewMode || formik.values.isFinished || project?.taskTotal > 0}
-                            helperText={project?.taskTotal > 0 ? `Tự tính: ${project.taskDone}/${project.taskTotal} việc đã hoàn thành` : 'Dự án chưa có công việc: nhập tay'}
                         />
                     </Grid>
 

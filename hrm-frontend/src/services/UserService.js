@@ -28,6 +28,11 @@ export const saveUser = async (user) => {
     }
 };
 
+export const resetUserPassword = async (id) => {
+    const response = await axios.put(`${API_PATH}/${id}/reset-password`);
+    return response.data;
+};
+
 export const deleteUser = async (id) => {
     const response = await axios.delete(`${API_PATH}/${id}`);
     return response.data;

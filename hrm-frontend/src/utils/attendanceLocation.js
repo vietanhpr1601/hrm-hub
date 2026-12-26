@@ -1,5 +1,7 @@
 export const LOCATION_MAX_AGE_MS = 120_000;
 export const LOCATION_FUTURE_TOLERANCE_MS = 30_000;
+// Normal wait: afterwards the first fix within the accuracy limit is accepted.
+export const LOCATION_QUICK_MS = 3_000;
 export const LOCATION_OPTIONS = Object.freeze({ enableHighAccuracy: true, maximumAge: 0 });
 
 const locationError = (code, message) => Object.assign(new Error(message), { code });
@@ -72,6 +74,8 @@ export function requestFreshLocation({
     let settled = false;
     let watchId;
     let timer;
+    let quickTimer;
+    let quickElapsed = false;
     let samples = [];
     let best;
     let newestTimestamp = -Infinity;
@@ -86,6 +90,7 @@ export function requestFreshLocation({
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(quickTimer);
       clearWatch();
       signal?.removeEventListener('abort', cancel);
       callback(value);
@@ -101,6 +106,12 @@ export function requestFreshLocation({
         || (sample.locationAccuracy === chosen.locationAccuracy && sample.locationCapturedAt > chosen.locationCapturedAt)
         ? sample : chosen, null);
     };
+    quickTimer = setTimeout(() => {
+      quickElapsed = true;
+      best = currentBest();
+      // Without an acceptable fix, keep listening until the policy deadline instead of failing.
+      if (best && best.locationAccuracy <= config.maxAccuracyMeters) finish(resolve, best);
+    }, LOCATION_QUICK_MS);
     timer = setTimeout(() => {
       best = currentBest();
       if (best && best.locationAccuracy <= config.maxAccuracyMeters) { finish(resolve, best); return; }
@@ -131,7 +142,8 @@ export function requestFreshLocation({
             onSample?.(best);
           }
           if (settled) return;
-          if (best && best.locationAccuracy <= config.targetAccuracyMeters) finish(resolve, best);
+          const requiredAccuracy = quickElapsed ? config.maxAccuracyMeters : config.targetAccuracyMeters;
+          if (best && best.locationAccuracy <= requiredAccuracy) finish(resolve, best);
         } catch (error) { lastError = error; }
       }, (error) => {
         if (settled) return;

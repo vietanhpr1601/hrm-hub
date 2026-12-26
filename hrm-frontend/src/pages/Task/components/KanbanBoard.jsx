@@ -7,7 +7,7 @@ import useTaskStore from '../../../store/useTaskStore';
 import PermissionGuard from '../../../components/auth/PermissionGuard';
 import { ROLES } from '../../../constants/roles';
 
-const KanbanBoard = ({ onAddTask, canManage }) => {
+const KanbanBoard = ({ onAddTask, onEditTask, canManage }) => {
     const { 
         kanbanStatuses, 
         kanbanTasks, 
@@ -96,6 +96,7 @@ const KanbanBoard = ({ onAddTask, canManage }) => {
                                                     key={task.id}
                                                     task={task}
                                                     index={index}
+                                                    onEdit={onEditTask}
                                                 />
                                             ))}
                                             {provided.placeholder}

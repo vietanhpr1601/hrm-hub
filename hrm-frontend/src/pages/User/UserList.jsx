@@ -14,6 +14,8 @@ import LockOpenIcon from '@mui/icons-material/LockOpen';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelIcon from '@mui/icons-material/Cancel';
 import VisibilityIcon from '@mui/icons-material/Visibility';
+import LockResetIcon from '@mui/icons-material/LockReset';
+import { toast } from 'sonner';
 
 import Table from '../../components/ui/Table';
 import useUserStore from '../../store/userStore';
@@ -23,7 +25,7 @@ import SelectInput from '../../components/ui/SelectInput';
 import ListToolbar from '../../components/ui/ListToolbar';
 import FilterPanel from '../../components/ui/FilterPanel';
 import { Formik } from 'formik';
-import { saveUser } from '../../services/UserService';
+import { saveUser, resetUserPassword } from '../../services/UserService';
 import { getDepartments, getPositions } from '../../services/StaffService';
 import { getActiveFilterCount } from '../../LocalFunction';
 
@@ -60,6 +62,7 @@ const UserList = () => {
     const [filterOpen, setFilterOpen] = useState(false);
     const [openConfirm, setOpenConfirm] = useState(false);
     const [openLockConfirm, setOpenLockConfirm] = useState(false);
+    const [openResetConfirm, setOpenResetConfirm] = useState(false);
     const [isView, setIsView] = useState(false);
     
     const formikRef = useRef();
@@ -195,6 +198,23 @@ const UserList = () => {
         }
     };
 
+    const handleResetPassword = (user) => {
+        setSelectedUser(user);
+        setOpenResetConfirm(true);
+    };
+
+    const confirmResetPassword = async () => {
+        if (!selectedUser?.id) return;
+        try {
+            await resetUserPassword(selectedUser.id);
+            toast.success(`Đã đặt lại mật khẩu mặc định cho tài khoản "${selectedUser.username}"`);
+            setSelectedUser(null);
+            setOpenResetConfirm(false);
+        } catch (error) {
+            toast.error(error?.response?.data?.message || 'Lỗi khi đặt lại mật khẩu');
+        }
+    };
+
     const columns = [
         {
             title: 'Thao tác',
@@ -220,6 +240,12 @@ const UserList = () => {
                             onClick={() => handleToggleActive(rowData)}
                         >
                             {rowData.active ? <LockIcon fontSize="small" /> : <LockOpenIcon fontSize="small" />}
+                        </IconButton>
+                    </Tooltip>
+
+                    <Tooltip title="Đặt lại mật khẩu mặc định" arrow>
+                        <IconButton size="small" color="secondary" onClick={() => handleResetPassword(rowData)}>
+                            <LockResetIcon fontSize="small" />
                         </IconButton>
                     </Tooltip>
 
@@ -395,6 +421,16 @@ const UserList = () => {
                     ? `Bạn có chắc chắn muốn khóa tài khoản "${selectedUser?.username}" này không?` 
                     : `Bạn có chắc chắn muốn mở khóa tài khoản "${selectedUser?.username}" này không?`
                 }
+                agree="Xác nhận"
+                cancel="Hủy bỏ"
+            />
+
+            <ConfirmationDialog
+                open={openResetConfirm}
+                onConfirmDialogClose={() => setOpenResetConfirm(false)}
+                onYesClick={confirmResetPassword}
+                title="Xác nhận đặt lại mật khẩu"
+                text={`Đặt lại mật khẩu của tài khoản "${selectedUser?.username}" về mật khẩu mặc định?`}
                 agree="Xác nhận"
                 cancel="Hủy bỏ"
             />

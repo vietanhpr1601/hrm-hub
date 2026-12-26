@@ -22,6 +22,10 @@ export const getCurrentUser = async () => {
   return await axios.get(`${API_PATH}/getCurrentUser`);
 };
 
+export const changePassword = async ({ oldPassword, newPassword, confirmPassword }) => {
+  return await axios.post(`${API_PATH}/change-password`, { oldPassword, newPassword, confirmPassword });
+};
+
 export const refreshToken = async (token) => {
   return await axiosDirect.post(`${API_PATH}/refresh`, {
     refreshToken: token

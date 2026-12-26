@@ -101,11 +101,11 @@ const ProjectForm = ({ open, onClose, projectData, onSaveSuccess }) => {
             open={open}
             onClosePopup={onClose}
             title={projectData ? 'Chỉnh sửa dự án' : 'Thêm mới dự án'}
-            size={isNew ? 'md' : 'sm'}
+            size={isNew ? 'lg' : 'md'}
             action={action}
         >
             <FormikProvider value={formik}>
-                <Grid container spacing={2} className='pb-0'>
+                <Grid container spacing={3} className='pb-0'>
                     <Grid item xs={12} sm={8}>
                         <TextField
                             label="Tên dự án"
@@ -120,19 +120,11 @@ const ProjectForm = ({ open, onClose, projectData, onSaveSuccess }) => {
                             required
                         />
                     </Grid>
-                    <Grid item xs={12} sm={8}>
+                    <Grid item xs={12}>
                         <TextField
                             label="Công ty / Khách hàng"
                             name="companyName"
                             placeholder="VD: Công ty CP ABC"
-                        />
-                    </Grid>
-                    <Grid item xs={12} sm={4}>
-                        <TextField
-                            label="Tiến độ (%)"
-                            name="progress"
-                            type="number"
-                            inputProps={{ min: 0, max: 100 }}
                         />
                     </Grid>
                     <Grid item xs={12} sm={6}>

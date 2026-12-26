@@ -7,7 +7,7 @@
 3. Nhấn **Chấm công**, cho phép trình duyệt truy cập **Vị trí**.
 4. Chọn ca và **Vào ca / Ra ca**, nhấn **Chấm công → Xác nhận**.
 
-Không yêu cầu quyền camera, chụp ảnh hay tải ảnh. Ứng dụng lấy chính sách GPS từ Backend rồi gọi `navigator.geolocation.watchPosition` với `enableHighAccuracy: true`, `maximumAge: 0`. Trong thời gian mặc định tối đa 25 giây, hệ thống giữ mẫu còn mới có sai số ước tính nhỏ nhất. Đạt mục tiêu 20 m thì dừng sớm; hết thời gian vẫn chấp nhận mẫu tốt nhất nếu không quá 100 m. Vị trí được lấy lại khi xác nhận chấm công. Không có tọa độ dự phòng hoặc tọa độ cố định. Đóng cửa sổ, thay yêu cầu, đổi tài khoản/hồ sơ nhân viên hoặc mất quyền chấm công sẽ hủy theo dõi và bỏ qua kết quả cũ.
+Không yêu cầu quyền camera, chụp ảnh hay tải ảnh. Ứng dụng lấy chính sách GPS từ Backend rồi gọi `navigator.geolocation.watchPosition` với `enableHighAccuracy: true`, `maximumAge: 0`. Hệ thống giữ mẫu còn mới có sai số ước tính nhỏ nhất. Đạt mục tiêu 20 m thì dừng ngay; sau 3 giây (`LOCATION_QUICK_MS` trong `attendanceLocation.js`) thì chốt mẫu tốt nhất nếu không vượt sai số tối đa. Nếu chưa có mẫu đạt, hệ thống chờ tiếp và nhận mẫu đạt đầu tiên, tối đa 25 giây. Vị trí được lấy lại khi xác nhận chấm công. Không có tọa độ dự phòng hoặc tọa độ cố định. Đóng cửa sổ, thay yêu cầu, đổi tài khoản/hồ sơ nhân viên hoặc mất quyền chấm công sẽ hủy theo dõi và bỏ qua kết quả cũ.
 
 Thiếu GPS, bị chặn quyền, không tải được cấu hình, vị trí không hợp lệ hoặc hết thời gian mà chưa có mẫu đạt ngưỡng đều ngăn chấm công và hiển thị hướng dẫn thử lại. Giao diện hiển thị sai số tốt nhất đang thu được và ngưỡng cho phép; chỉ hiện đạt yêu cầu khi đã chọn xong mẫu hợp lệ. Trình duyệt cần HTTPS hoặc localhost. GPS accuracy là sai số ước tính do thiết bị cung cấp; chất lượng định vị phụ thuộc thiết bị và dịch vụ vị trí. Ứng dụng giữ nguyên tọa độ và accuracy của mẫu được chọn, không tự sửa số đo để làm sai số nhỏ hơn.
 
@@ -17,7 +17,7 @@ Thiếu GPS, bị chặn quyền, không tải được cấu hình, vị trí k
 | --- | --- | --- |
 | `ATTENDANCE_MAX_ACCURACY_METERS` | `100` | Sai số tối đa chấp nhận, tính bằng mét. Backend kiểm tra cả Check-in và Check-out, kể cả Admin. |
 | `ATTENDANCE_TARGET_ACCURACY_METERS` | `20` | Mục tiêu để dừng lấy mẫu sớm; phải lớn hơn 0 và không vượt ngưỡng tối đa. |
-| `ATTENDANCE_LOCATION_TIMEOUT_MS` | `25000` | Thời gian lấy mẫu tối đa; số nguyên từ 1000 đến 60000 mili giây. |
+| `ATTENDANCE_LOCATION_TIMEOUT_MS` | `25000` | Thời gian chờ tối đa khi sau 3 giây chưa có mẫu đạt; số nguyên từ 1000 đến 60000 mili giây. |
 
 Mỗi lượt mở hộp thoại, lấy lại vị trí hoặc xác nhận đều đọc lại chính sách từ `GET /api/check-in-out/location-policy`. Frontend và Backend dùng chung cấu hình; khi không đọc được hoặc cấu hình không hợp lệ, không dùng ngưỡng dự phòng.
 
